@@ -4,6 +4,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.logging.Logger
+import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -29,6 +30,33 @@ import pe.edu.upeu.pharmamobile.domain.model.ProductoEntrada
 import pe.edu.upeu.pharmamobile.domain.model.ClienteEntrada
 
 class AuthPharmaSoftTest {
+    @Test
+    fun peticion_despues_de_cerrar_sesion_no_reusa_el_bearer() = runTest {
+        val almacen = Memoria().apply { token = "token-de-ensayo" }
+        val cabecerasEnviadas = mutableListOf<String?>()
+        val motor = MockEngine { request ->
+            val token = request.headers[HttpHeaders.Authorization]
+            cabecerasEnviadas += token
+            if (token == null) respond("{}", HttpStatusCode.Unauthorized, cabeceras)
+            else respond(jsonMe, HttpStatusCode.OK, cabeceras)
+        }
+        val cliente = crearClientePharmaSoft(almacen, EventosSesion(), false,
+            "http://localhost:8080/api/v1/", motor)
+        try {
+            val repositorio = AuthRepositorioRest(cliente, almacen)
+            assertEquals("admin", repositorio.sesionGuardada()?.usuario)
+            repositorio.cerrarSesion()
+            val error = assertFailsWith<SesionException> { cliente.get("auth/me") }
+            assertEquals(ErrorSesion.SesionExpirada, error.motivo)
+            assertNull(almacen.leerToken())
+            assertEquals("Bearer token-de-ensayo", cabecerasEnviadas.first())
+            assertTrue(cabecerasEnviadas.drop(1).isNotEmpty())
+            assertTrue(cabecerasEnviadas.drop(1).all { it == null })
+        } finally {
+            cliente.close()
+        }
+    }
+
     private class Memoria : AlmacenSeguro {
         var token: String? = null
         var perfil: PerfilSesionOffline? = null

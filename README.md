@@ -1,6 +1,6 @@
-# PharmaMobile · Unidad 2, Tarea 7
+# PharmaMobile · Unidad 2, Tarea 8
 
-Autenticación JWT y almacenamiento seguro.
+Verificación de cierre de sesión y olvido del token.
 
 ## Android
 
