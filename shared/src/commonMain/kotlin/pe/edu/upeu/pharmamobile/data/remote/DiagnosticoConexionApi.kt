@@ -9,11 +9,14 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /** Diagnósticos reproducibles de la sesión 7; no modifican datos del servidor. */
-class DiagnosticoConexionApi(private val client: HttpClient) {
+class DiagnosticoConexionApi(
+    private val client: HttpClient,
+    private val baseUrl: String = PHARMA_API_BASE_URL
+) {
     suspend fun probarTimeout(): String {
         val rapido = crearClienteProductos(timeoutMillis = 1, log = false)
         return try {
-            ProductoApi(rapido).listar()
+            ProductoApi(rapido, baseUrl).listar()
             "La petición terminó antes de 1 ms; repita la prueba."
         } catch (e: CancellationException) {
             throw e
@@ -27,7 +30,7 @@ class DiagnosticoConexionApi(private val client: HttpClient) {
     }
 
     suspend fun probarCampoDesconocido(): String {
-        val json = client.get("$PHARMA_API_BASE_URL/products?limit=1&offset=0").bodyAsText()
+        val json = client.get("${baseUrl.trimEnd('/')}/products?limit=1&offset=0").bodyAsText()
         val flexible = Json { ignoreUnknownKeys = true }
         val estricto = Json { ignoreUnknownKeys = false }
         val cantidad = flexible.decodeFromString<List<ProductoDto>>(json).size
